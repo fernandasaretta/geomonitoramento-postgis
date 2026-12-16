@@ -16,14 +16,15 @@ Uso:
 """
 import json
 import os
+import time
 
 import requests
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BRUTOS = os.path.join(RAIZ, "dados", "brutos")
 
-# Caixa envolvente: área do piloto + 20 km (mesma de carregar_bases.ps1)
-BBOX = (-58.81, -13.26, -57.10, -11.77)
+# Caixa envolvente: sub-bacia Papagaio e Sangue (mesma de carregar_bases.ps1)
+BBOX = (-59.00, -14.66, -57.09, -10.91)
 
 ANA = "https://www.snirh.gov.br/arcgis/rest/services/SPR"
 EPE = "https://gisepeprd2.epe.gov.br/arcgis/rest/services/SMA"
@@ -64,48 +65,57 @@ CAMADAS_WFS = [
 ]
 
 
-def consultar_arcgis(url, offset, por_pagina, onde=None):
-    params = {"where": onde} if onde else {
+def filtro(onde=None):
+    if onde:
+        return {"where": onde}
+    return {
         "where": "1=1",
         "geometry": ",".join(map(str, BBOX)),
         "geometryType": "esriGeometryEnvelope",
         "inSR": 4674,
         "spatialRel": "esriSpatialRelIntersects",
     }
-    params.update({
-        "outFields": "*",
-        "outSR": 4674,
-        "returnGeometry": "true",
-        "resultOffset": offset,
-        "resultRecordCount": por_pagina,
-        "f": "geojson",
-    })
-    r = requests.get(f"{url}/query", params=params, timeout=180)
-    r.raise_for_status()
-    return r.json()
+
+
+def pedir(url, params, timeout=180, tentativas=4):
+    for t in range(1, tentativas + 1):
+        try:
+            r = requests.get(url, params=params, timeout=timeout)
+            r.raise_for_status()
+            j = r.json()
+            if "error" in j:
+                raise RuntimeError(j["error"])
+            return j
+        except Exception:
+            if t == tentativas:
+                raise
+            time.sleep(10 * t)
 
 
 def baixar_arcgis(url, onde=None):
-    info = requests.get(url, params={"f": "json"}, timeout=60).json()
-    por_pagina = min(info.get("maxRecordCount") or 1000, 2000)
-    feicoes, offset = [], 0
-    while True:
+    """Pede primeiro a lista de ids e depois as feições em blocos de ids.
+    Paginar por deslocamento (resultOffset) repete e pula feições no servidor da ANA,
+    mesmo com ordenação."""
+    ids = pedir(f"{url}/query", {**filtro(onde), "returnIdsOnly": "true", "f": "json"}).get("objectIds") or []
+    ids = sorted(set(ids))
+    feicoes, bloco, i = [], 200, 0
+    while i < len(ids):
+        parte = ids[i:i + bloco]
         try:
-            j = consultar_arcgis(url, offset, por_pagina, onde)
-        except requests.RequestException:
-            # Polígonos pesados estouram o tempo do servidor: tenta de novo com página menor
-            if por_pagina <= 25:
+            j = pedir(f"{url}/query", {
+                "objectIds": ",".join(map(str, parte)),
+                "outFields": "*", "outSR": 4674, "returnGeometry": "true", "f": "geojson",
+            }, tentativas=2)
+        except Exception:
+            # Polígonos pesados estouram o tempo do servidor: tenta de novo com bloco menor
+            if bloco <= 10:
                 raise
-            por_pagina //= 2
+            bloco //= 2
             continue
-        if "error" in j:
-            raise RuntimeError(j["error"])
-        lote = j.get("features", [])
-        feicoes += lote
-        excedeu = j.get("exceededTransferLimit") or j.get("properties", {}).get("exceededTransferLimit")
-        if not lote or (len(lote) < por_pagina and not excedeu):
-            break
-        offset += len(lote)
+        feicoes += j.get("features", [])
+        i += len(parte)
+    if len(feicoes) != len(ids):
+        raise RuntimeError(f"vieram {len(feicoes)} feições para {len(ids)} ids")
     return feicoes
 
 

@@ -1,4 +1,4 @@
-# Baixa as bases públicas da região do piloto e carrega no banco piloto_geomonitoramento.
+﻿# Baixa as bases públicas da região do piloto e carrega no banco piloto_geomonitoramento.
 # Rodar depois de sql/01_estrutura.sql e scripts/carregar_funai.ps1 + sql/02_area_piloto.sql.
 # Depois de rodar, executar sql/03_validar_geometrias.sql.
 # A senha do banco vem do pgpass.conf do usuário.
@@ -8,13 +8,14 @@ $brutos = Join-Path $raiz "dados\brutos"
 $gdal  = Join-Path $PSScriptRoot "gdal.bat"
 $pg    = "PG:host=localhost port=5432 user=postgres dbname=piloto_geomonitoramento"
 
-# Caixa envolvente: área do piloto + 20 km (lon/lat SIRGAS 2000)
-$xmin = -58.81; $ymin = -13.26; $xmax = -57.10; $ymax = -11.77
+# Caixa envolvente (lon/lat SIRGAS 2000): sub-bacia Papagaio e Sangue (sql/13_sub_bacia.sql),
+# que já contém a área do piloto + 20 km. Até 09/12/2026 era -58.81, -13.26, -57.10, -11.77.
+$xmin = -59.00; $ymin = -14.66; $xmax = -57.09; $ymax = -10.91
 $bb = "$xmin,$ymin,$xmax,$ymax"
 
 function Baixar($url, $arquivo) {
     New-Item -ItemType Directory -Force (Split-Path $arquivo) | Out-Null
-    curl.exe -sS -L --max-time 280 -o $arquivo $url
+    curl.exe -sS -L --max-time 900 -o $arquivo $url
     if ($LASTEXITCODE -ne 0) { Write-Warning "Falhou: $url" }
 }
 
@@ -29,10 +30,36 @@ Baixar ("https://terrabrasilis.dpi.inpe.br/geoserver/prodes-legal-amz/ows?servic
         "&request=GetFeature&typeName=prodes-legal-amz:yearly_deforestation&outputFormat=application/json&bbox=$bb") $f
 Carregar $f "monitoramento.prodes_regiao"
 
+# PRODES Amazônia: máscaras (acumulado até 2007, não floresta, resíduo)
+foreach ($camada in "accumulated_deforestation_2007", "no_forest", "residual") {
+    $f = "$brutos\inpe\prodes_$camada.geojson"
+    Baixar ("https://terrabrasilis.dpi.inpe.br/geoserver/prodes-legal-amz/ows?service=WFS&version=1.0.0" +
+            "&request=GetFeature&typeName=prodes-legal-amz:$camada&outputFormat=application/json&bbox=$bb") $f
+}
+Carregar "$brutos\inpe\prodes_accumulated_deforestation_2007.geojson" "monitoramento.prodes_acumulado_2007"
+Carregar "$brutos\inpe\prodes_no_forest.geojson" "monitoramento.prodes_no_forest"
+Carregar "$brutos\inpe\prodes_residual.geojson" "monitoramento.prodes_residual"
+
+# PRODES e DETER Cerrado: o sul da sub-bacia (chapada dos Parecis) é Cerrado
+foreach ($camada in "yearly_deforestation", "accumulated_deforestation_2000", "residual", "biome_border") {
+    $f = "$brutos\inpe\prodes_cerrado_$camada.geojson"
+    Baixar ("https://terrabrasilis.dpi.inpe.br/geoserver/prodes-cerrado-nb/ows?service=WFS&version=1.0.0" +
+            "&request=GetFeature&typeName=prodes-cerrado-nb:$camada&outputFormat=application/json&bbox=$bb") $f
+}
+Carregar "$brutos\inpe\prodes_cerrado_yearly_deforestation.geojson" "monitoramento.prodes_cerrado_regiao"
+Carregar "$brutos\inpe\prodes_cerrado_accumulated_deforestation_2000.geojson" "monitoramento.prodes_cerrado_acumulado_2000"
+Carregar "$brutos\inpe\prodes_cerrado_residual.geojson" "monitoramento.prodes_cerrado_residual"
+Carregar "$brutos\inpe\prodes_cerrado_biome_border.geojson" "base.limite_cerrado"
+$f = "$brutos\inpe\deter_cerrado.geojson"
+Baixar ("https://terrabrasilis.dpi.inpe.br/geoserver/deter-cerrado-nb/ows?service=WFS&version=1.0.0" +
+        "&request=GetFeature&typeName=deter-cerrado-nb:deter_cerrado&outputFormat=application/json&bbox=$bb") $f
+Carregar $f "monitoramento.deter_cerrado_regiao"
+
 # DETER: alertas de desmatamento e degradação (INPE TerraBrasilis)
+# Baixado em páginas (baixar_wfs.py): pedido único às vezes esgota o servidor
 $f = "$brutos\inpe\deter_amz.geojson"
-Baixar ("https://terrabrasilis.dpi.inpe.br/geoserver/deter-amz/ows?service=WFS&version=1.0.0" +
-        "&request=GetFeature&typeName=deter-amz:deter_amz&outputFormat=application/json&bbox=$bb") $f
+python -I "$PSScriptRoot\baixar_wfs.py" "https://terrabrasilis.dpi.inpe.br/geoserver/deter-amz/ows" `
+    deter-amz:deter_amz $bb $f
 Carregar $f "monitoramento.deter_regiao"
 
 # SIGMINE: processos minerários (ANM, serviço ArcGIS)
@@ -43,9 +70,10 @@ Baixar ("https://geo.anm.gov.br/arcgis/rest/services/SIGMINE/dados_anm/MapServer
 Carregar $f "pressao.sigmine_regiao"
 
 # CAR: imóveis rurais de MT (SICAR GeoServer)
+# Baixado em páginas (baixar_wfs.py): o SICAR devolve no máximo 10.000 imóveis por pedido
 $f = "$brutos\sicar\car_regiao.geojson"
-Baixar ("https://geoserver.car.gov.br/geoserver/sicar/wfs?service=WFS&version=1.0.0&request=GetFeature" +
-        "&typeName=sicar:sicar_imoveis_mt&outputFormat=application/json&bbox=$bb,EPSG:4674") $f
+python -I "$PSScriptRoot\baixar_wfs.py" "https://geoserver.car.gov.br/geoserver/sicar/wfs" `
+    sicar:sicar_imoveis_mt $bb $f
 Carregar $f "pressao.car_regiao" @("-s_srs", "EPSG:4674")
 
 # Focos de calor, satélite de referência (INPE BDQueimadas), por ano
@@ -62,4 +90,5 @@ foreach ($ano in 2024, 2025) {
     $primeiro = $false
 }
 
-# Pendentes: SIGEF/INCRA (acervo fundiário fora do ar em 07/12/2026), ottobacias e rios (ANA), estradas (DNIT/OSM)
+# Pendente: SIGEF/INCRA (acervo fundiário fora do ar em 07 a 09/12/2026).
+# Hidrografia, energia, rodovias e OSM: baixar_vetores_regionais.py, baixar_osm.py e carregar_bases_regionais.ps1

@@ -17,8 +17,8 @@ import requests
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SAIDA = os.path.join(RAIZ, "dados", "brutos", "osm", "vias_regiao.geojson")
 
-# Caixa do piloto (lon/lat), igual à de carregar_bases.ps1
-XMIN, YMIN, XMAX, YMAX = -58.81, -13.26, -57.10, -11.77
+# Caixa da sub-bacia Papagaio e Sangue (lon/lat), igual à de carregar_bases.ps1
+XMIN, YMIN, XMAX, YMAX = -59.00, -14.66, -57.09, -10.91
 OVERPASS = "https://overpass-api.de/api/interpreter"
 
 CONSULTA = f"""
