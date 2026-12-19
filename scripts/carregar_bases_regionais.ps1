@@ -1,4 +1,4 @@
-# Carrega no banco piloto_geomonitoramento as bases regionais do produto 2b,
+# Carrega no banco piloto_geomonitoramento as bases da análise regional,
 # já baixadas por baixar_vetores_regionais.py e baixar_osm.py.
 # Depois de rodar, executar sql/13_sub_bacia.sql.
 # A senha do banco vem do pgpass.conf do usuário.

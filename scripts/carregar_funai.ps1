@@ -10,8 +10,9 @@ $pg    = "PG:host=localhost port=5432 user=postgres dbname=piloto_geomonitoramen
 
 New-Item -ItemType Directory -Force $dir | Out-Null
 
-# Caixa envolvente da região (lon/lat SIRGAS 2000)
-$bbox = "-60.5,-14.0,-56.5,-10.5,EPSG:4674"
+# Caixa envolvente da região (lon/lat SIRGAS 2000). Até 17/12/2026 o sul ia só a -14,0 e deixava de fora
+# a TI Paresi (80,7% dentro da sub-bacia, que chega a -14,64); agora vai a -15,0.
+$bbox = "-60.5,-15.0,-56.5,-10.5,EPSG:4674"
 $url  = "https://geoserver.funai.gov.br/geoserver/Funai/ows?service=WFS&version=1.0.0" +
         "&request=GetFeature&typeName=Funai:tis_poligonais&outputFormat=application/json" +
         "&srsName=EPSG:4674&bbox=$bbox"

@@ -1,4 +1,4 @@
--- Sub-bacia da análise regional (produto 2b), decidida em 09/12/2026.
+-- Sub-bacia da análise regional, decidida em 09/12/2026.
 -- As TIs Manoki e Menkü ficam no divisor entre o Rio do Sangue (Otto 448) e o Rio Papagaio
 -- (Otto 4494, afluente do alto Juruena). Recorte: a bacia do Rio Papagaio inteira mais as
 -- ottobacias de nível 4 do Rio do Sangue que tocam as TIs (4481 a 4486: baixo e médio Sangue,

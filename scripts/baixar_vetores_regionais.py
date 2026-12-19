@@ -1,5 +1,5 @@
 """
-Baixa as bases regionais do produto 2b (vetores de pressão e hidrografia) na caixa do piloto.
+Baixa as bases da análise regional (vetores de pressão e hidrografia) na caixa do piloto.
 
 Fontes (serviços públicos, sem conta):
 - ANA: Base Hidrográfica Ottocodificada 2017 1:50.000 (áreas e trechos de drenagem), SNIRH ArcGIS;
@@ -51,7 +51,7 @@ CAMADAS_ARCGIS += [
 
 # Bacias inteiras (nível 3 de Otto Pfafstetter) que contêm as duas TIs:
 # 448 = Rio do Sangue; 449 = alto Juruena (inclui 4494, Rio Papagaio).
-# A sub-bacia do produto 2b sai daqui, por recorte de COBACIA.
+# A sub-bacia da análise regional sai daqui, por recorte de COBACIA.
 BACIAS_OTTO = ("448", "449")
 ONDE_OTTO = " OR ".join(f"COBACIA LIKE '{c}%'" for c in BACIAS_OTTO)
 CAMADAS_OTTO = [

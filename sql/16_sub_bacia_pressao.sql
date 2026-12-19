@@ -1,4 +1,4 @@
--- Produto 2b do piloto: uso do solo e vetores de pressão na sub-bacia Papagaio e Sangue,
+-- Análise regional do piloto: uso do solo e vetores de pressão na sub-bacia Papagaio e Sangue,
 -- com incidência sobre as Terras Indígenas (e Unidades de Conservação, se houver na sub-bacia).
 -- Depende de sql/13_sub_bacia.sql e da carga das bases ampliada em 09/12/2026.
 -- Irantxe fica dentro da Manoki; entra na conta da Manoki, para não contar a mesma área duas vezes.

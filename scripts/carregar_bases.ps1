@@ -90,5 +90,10 @@ foreach ($ano in 2024, 2025) {
     $primeiro = $false
 }
 
-# Pendente: SIGEF/INCRA (acervo fundiário fora do ar em 07 a 09/12/2026).
+# SIGEF: parcelas certificadas (INCRA). Desde dez/2026 o serviço oficial é o geoportal.incra.gov.br;
+# os endereços antigos (certificacao e acervofundiario) saíram do ar.
+$f = "$brutos\incra\sigef_regiao.geojson"
+python -I "$PSScriptRoot\baixar_wfs.py" "https://geoportal.incra.gov.br/geoserver/wfs" `
+    geonode:sigef_geo $bb $f parcela_codigo
+Carregar $f "pressao.sigef_regiao" @("-s_srs", "EPSG:4674")
 # Hidrografia, energia, rodovias e OSM: baixar_vetores_regionais.py, baixar_osm.py e carregar_bases_regionais.ps1
